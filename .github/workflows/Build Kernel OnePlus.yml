@@ -863,6 +863,27 @@ jobs:
           source $REJ_CHECKER
           check_rejects .
 
+      - name: Preserve DWARF for gendwarfksyms
+        if: ${{ env.KMI == 'android16-6.12' }}
+        run: |
+          CFLAGS_MK="kernel_workspace/kernel_platform/KernelSU/kernel/kbuild-config/cflags.mk"
+          if [[ ! -f "$CFLAGS_MK" ]]; then
+            echo "::error::SukiSU cflags.mk not found: $CFLAGS_MK"
+            exit 1
+          fi
+
+          if grep -Fq 'CFLAGS_core/init.o += -g0 -fno-unwind-tables' "$CFLAGS_MK"; then
+            sed -i 's/CFLAGS_core\/init\.o += -g0 -fno-unwind-tables/CFLAGS_core\/init.o += -g -fno-unwind-tables/' "$CFLAGS_MK"
+          elif grep -Fq 'CFLAGS_core/init.o += -g -fno-unwind-tables' "$CFLAGS_MK"; then
+            echo "SukiSU core/init.o already retains DWARF"
+          else
+            echo "::error::Expected SukiSU core/init.o DWARF flags were not found"
+            grep -n 'CFLAGS_core/init.o' "$CFLAGS_MK" || true
+            exit 1
+          fi
+
+          grep -F 'CFLAGS_core/init.o' "$CFLAGS_MK"
+
       # OGKI转换GKI，无需修改 dtbo 开机
       - name: Apply Convert HMBIRD_OGKI to HMBIRD_GKI
         if: ${{ (fromJSON(env.VERSIONLEVEL) > 6 || (fromJSON(env.VERSIONLEVEL) == 6 && fromJSON(env.PATCHLEVEL) >= 6)) && github.event.inputs.SCHED_HMBIRD == 'false' }}
